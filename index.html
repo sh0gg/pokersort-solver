@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pokésort Solver</title>
+<style>
+  :root{--bg:#0e1116;--panel:#161b22;--panel2:#1c2230;--line:#2a3342;--ink:#d7e0ea;
+    --dim:#8593a6;--cyan:#22d3ee;--ok:#3fb950;--bad:#f85149;--warn:#e3b341}
+  *{box-sizing:border-box}
+  body{font-family:ui-monospace,"Courier New",monospace;background:var(--bg);color:var(--ink);
+    margin:0 auto;padding:16px;line-height:1.5;max-width:820px}
+  h1{color:var(--cyan);font-size:1.4rem;letter-spacing:1px;margin:.2em 0}
+  .sub{color:var(--dim);font-size:.85rem;margin-bottom:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+  .card h3{margin:0 0 10px;font-size:.95rem;color:var(--cyan);display:flex;justify-content:space-between;align-items:center}
+  .count{font-size:.8rem;color:var(--dim)}
+  label{display:block;font-size:.72rem;color:var(--dim);margin-bottom:3px}
+  input,select,button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    padding:9px;border-radius:6px;font-family:inherit;font-size:.9rem;width:100%}
+  input:disabled{opacity:.5}
+  .searchwrap{position:relative}
+  .dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:20;display:none;
+    background:var(--panel2);border:1px solid var(--line);border-radius:6px;max-height:260px;
+    overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .opt{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;font-size:.85rem}
+  .opt:hover{background:#243044}
+  .opt img{width:34px;height:34px;image-rendering:pixelated;flex:0 0 auto}
+  .opt .muted{margin-left:auto}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;min-height:44px}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:20px;padding:4px 10px 4px 4px;cursor:pointer;font-size:.85rem;transition:.15s}
+  .chip:hover{border-color:var(--bad);background:#2a1d20}.chip:hover b{color:var(--bad)}
+  .chip img{width:30px;height:30px;image-rendering:pixelated}
+  .chip b{color:var(--dim);font-weight:bold}
+  .chip.mini{border-radius:6px;padding:5px 9px;cursor:pointer}.chip.mini:hover{border-color:var(--bad)}
+  .link-row{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;margin:8px 0}
+  .link-row .n{color:var(--dim);font-size:.8rem;white-space:nowrap}
+  .builder{border-top:1px dashed var(--line);margin-top:12px;padding-top:12px}
+  .builder .row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+  .builder button{background:#243044;color:var(--cyan);font-weight:bold;cursor:pointer;white-space:nowrap}
+  #builderMsg{font-size:.75rem;color:var(--ok);min-height:1em;margin-top:6px}
+  #customList{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  button.go{background:var(--cyan);color:#06121a;font-weight:bold;cursor:pointer;border:none;padding:12px;font-size:1rem;margin-top:4px}
+  button.go:active{transform:translateY(1px)}
+  #out{font-size:.85rem}
+  .chain{list-style:none;padding:0;margin:0}
+  .chain li{padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin:4px 0;background:var(--panel2);
+    display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .chain .name{color:var(--cyan);font-weight:bold}.chain .meta{color:var(--dim);font-size:.75rem}
+  .link{color:var(--ok);font-size:.78rem;padding:2px 0 2px 10px}
+  .muted{color:var(--dim)}.warn{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--ok)}
+  .hint{font-size:.72rem;color:var(--dim);margin-top:4px}
+</style>
+</head>
+<body>
+
+<h1>Pokésort Solver</h1>
+<div class="sub">Añade 6 Pokémon · define las reglas de cada enlace (o créate las tuyas) · SUPERA = tipo principal vs tipo principal</div>
+
+<div class="card">
+  <h3>1 · Pokémon <span class="count" id="count">0/6</span></h3>
+  <div class="searchwrap">
+    <input id="search" placeholder="Cargando lista de PokéAPI…" disabled autocomplete="off">
+    <div class="dropdown" id="dropdown"></div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="hint">Escribe para buscar · clic para añadir · clic en un blob para quitarlo (máx. 6).</div>
+</div>
+
+<div class="card">
+  <h3>2 · Reglas entre casillas (izquierda → derecha)</h3>
+  <div id="links"></div>
+
+  <div class="builder">
+    <label>➕ Crear una regla nueva</label>
+    <div class="row">
+      <div><label>Atributo</label><select id="bAttr" onchange="refreshOps()"></select></div>
+      <div><label>Operador</label><select id="bOp"></select></div>
+      <button onclick="addRule()">Añadir</button>
+    </div>
+    <div id="builderMsg"></div>
+    <label style="margin-top:8px">Reglas personalizadas (clic para borrar)</label>
+    <div id="customList"></div>
+  </div>
+</div>
+
+<button class="go" onclick="solve()">Resolver</button>
+
+<div class="card" style="margin-top:14px">
+  <h3>Resultado</h3>
+  <div id="out" class="muted">Precargado con el Pokésort #28 como autotest.</div>
+</div>
+
+<script>
+/* ---------- Tabla de tipos (Gen 6+) ---------- */
+const CHART={
+  normal:{rock:.5,ghost:0,steel:.5},
+  fire:{fire:.5,water:.5,grass:2,ice:2,bug:2,rock:.5,dragon:.5,steel:2},
+  water:{fire:2,water:.5,grass:.5,ground:2,rock:2,dragon:.5},
+  electric:{water:2,electric:.5,grass:.5,ground:0,flying:2,dragon:.5},
+  grass:{fire:.5,water:2,grass:.5,poison:.5,ground:2,flying:.5,bug:.5,rock:2,dragon:.5,steel:.5},
+  ice:{fire:.5,water:.5,grass:2,ice:.5,ground:2,flying:2,dragon:2,steel:.5},
+  fighting:{normal:2,ice:2,poison:.5,flying:.5,psychic:.5,bug:.5,rock:2,ghost:0,dark:2,steel:2,fairy:.5},
+  poison:{grass:2,poison:.5,ground:.5,rock:.5,ghost:.5,steel:0,fairy:2},
+  ground:{fire:2,electric:2,grass:.5,poison:2,flying:0,bug:.5,rock:2,steel:2},
+  flying:{electric:.5,grass:2,fighting:2,bug:2,rock:.5,steel:.5},
+  psychic:{fighting:2,poison:2,psychic:.5,dark:0,steel:.5},
+  bug:{fire:.5,grass:2,fighting:.5,poison:.5,flying:.5,psychic:2,ghost:.5,dark:2,steel:.5,fairy:.5},
+  rock:{fire:2,ice:2,fighting:.5,ground:.5,flying:2,bug:2,steel:.5},
+  ghost:{normal:0,psychic:2,ghost:2,dark:.5},
+  dragon:{dragon:2,steel:.5,fairy:0},
+  dark:{fighting:.5,psychic:2,ghost:2,dark:.5,fairy:.5},
+  steel:{fire:.5,water:.5,electric:.5,ice:2,rock:2,steel:.5,fairy:2},
+  fairy:{fire:.5,fighting:2,poison:.5,dragon:2,dark:2,steel:.5}
+};
+const eff=(a,d)=>(CHART[a]&&CHART[a][d])??1;
+
+/* ---------- Atributos y operadores para el constructor de reglas ---------- */
+const ATTRS={
+  gen:{label:"Generación",short:"gen",kind:"num",get:p=>p.gen},
+  stage:{label:"Etapa evolutiva",short:"etapa",kind:"num",get:p=>p.stage},
+  ptype:{label:"Tipo principal",short:"tipo ppal",kind:"cat",get:p=>p.types[0]},
+  types:{label:"Tipos",short:"tipo",kind:"set",get:p=>p.types},
+  color:{label:"Color",short:"color",kind:"cat",get:p=>p.color},
+  shape:{label:"Forma (silueta)",short:"forma",kind:"cat",get:p=>p.shape},
+  eggGroups:{label:"Grupos huevo",short:"g.huevo",kind:"set",get:p=>p.eggGroups},
+  bst:{label:"BST (total stats)",short:"BST",kind:"num",get:p=>p.bst},
+  height:{label:"Altura",short:"altura",kind:"num",get:p=>p.height},
+  weight:{label:"Peso",short:"peso",kind:"num",get:p=>p.weight},
+  captureRate:{label:"Ratio de captura",short:"captura",kind:"num",get:p=>p.captureRate}
+};
+const OPS={
+  num:[{op:">",lab:"→ (izq. mayor)",arrow:"→"},{op:"<",lab:"← (der. mayor)",arrow:"←"},{op:"=",lab:"= (igual)",arrow:"="}],
+  cat:[{op:"=",lab:"= (igual)",arrow:"="}],
+  set:[{op:"~",lab:"· comparten (algún elemento en común)",arrow:"común"},{op:"=",lab:"= (mismo conjunto)",arrow:"="}]
+};
+const rid=(attr,op)=>attr+op;
+function makeRule(attr,op){
+  const A=ATTRS[attr], meta=OPS[A.kind].find(o=>o.op===op);
+  let fn;
+  if(A.kind==="num") fn = op===">"?(a,b)=>A.get(a)>A.get(b) : op==="<"?(a,b)=>A.get(a)<A.get(b) : (a,b)=>A.get(a)===A.get(b);
+  else if(A.kind==="cat") fn=(a,b)=>A.get(a)===A.get(b);
+  else if(op==="~") fn=(a,b)=>{const S=new Set(A.get(a)); return A.get(b).some(x=>S.has(x));};
+  else fn=(a,b)=>[...A.get(a)].sort().join(",")===[...A.get(b)].sort().join(",");
+  const link = (A.kind==="set"&&op==="~") ? `${A.short} común` : `${A.short} ${meta.arrow}`;
+  return {id:rid(attr,op), label:`${A.label} ${meta.lab}`, link, fn};
+}
+const SUPERA_RULE={id:"SUPERA",label:"SUPERA → (izq. supereficaz contra der.)",link:"supereficaz →",fn:(a,b)=>eff(a.types[0],b.types[0])>1};
+
+/* ---------- Reglas: semilla confirmada + personalizadas ---------- */
+const SEED=[{special:"SUPERA"},
+  {attr:"gen",op:">"},{attr:"gen",op:"<"},{attr:"gen",op:"="},
+  {attr:"stage",op:">"},{attr:"stage",op:"<"},{attr:"stage",op:"="},
+  {attr:"ptype",op:"="},{attr:"types",op:"~"},{attr:"types",op:"="},
+  {attr:"color",op:"="}];
+const defId=d=>d.special?d.special:rid(d.attr,d.op);
+const SEED_IDS=new Set(SEED.map(defId));
+let ruleDefs=[], RULES={}, RULE_ORDER=[];
+function buildRules(){
+  RULES={}; RULE_ORDER=[];
+  for(const d of ruleDefs){
+    const r=d.special?SUPERA_RULE:makeRule(d.attr,d.op);
+    if(!RULES[r.id]){ RULES[r.id]=r; RULE_ORDER.push(r.id); }
+  }
+}
+function loadCustom(){ try{return JSON.parse(localStorage.getItem("ps_customrules"))||[];}catch(e){return [];} }
+function saveCustom(l){ try{localStorage.setItem("ps_customrules",JSON.stringify(l));}catch(e){} }
+function initRules(){
+  ruleDefs=[...SEED];
+  for(const c of loadCustom()){ if(!ruleDefs.some(d=>defId(d)===rid(c.attr,c.op))) ruleDefs.push(c); }
+  buildRules();
+}
+
+const DEFAULT_POKES=["linoone","zubat","deino","jumpluff","accelgor","chingling"];
+const DEFAULT_LINKS=["gen>","stage=","color=","stage>","SUPERA"];
+
+/* ---------- Estado Pokémon ---------- */
+let ALL=[], selected=[];
+const sprite=id=>`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+const pretty=n=>n.replace(/-/g," ");
+
+/* ---------- Reglas UI ---------- */
+function renderLinks(preselect){
+  const cur = preselect || [...document.querySelectorAll(".rule")].map(s=>s.value);
+  const lk=document.getElementById("links"); lk.innerHTML="";
+  for(let i=0;i<5;i++){
+    const sel = (cur[i]&&RULES[cur[i]]) ? cur[i] : DEFAULT_LINKS[i];
+    lk.insertAdjacentHTML("beforeend",
+      `<div class="link-row"><span class="n">Enlace ${i+1}</span>
+       <select class="rule">${RULE_ORDER.map(id=>`<option value="${id}" ${id===sel?"selected":""}>${RULES[id].label}</option>`).join("")}</select></div>`);
+  }
+}
+function renderBuilder(){
+  document.getElementById("bAttr").innerHTML=Object.keys(ATTRS).map(k=>`<option value="${k}">${ATTRS[k].label}</option>`).join("");
+  refreshOps(); renderCustomList();
+}
+function refreshOps(){
+  const kind=ATTRS[document.getElementById("bAttr").value].kind;
+  document.getElementById("bOp").innerHTML=OPS[kind].map(o=>`<option value="${o.op}">${o.lab}</option>`).join("");
+}
+function flash(msg,bad){ const el=document.getElementById("builderMsg"); el.textContent=msg; el.className=bad?"bad":"ok"; el.style.color=bad?"var(--bad)":"var(--ok)"; setTimeout(()=>{el.textContent="";},2500); }
+function addRule(){
+  const attr=document.getElementById("bAttr").value, op=document.getElementById("bOp").value, id=rid(attr,op);
+  if(RULES[id]){ flash("Esa regla ya existe (mírala en los desplegables).",true); return; }
+  const c=loadCustom(); c.push({attr,op}); saveCustom(c);
+  ruleDefs.push({attr,op}); buildRules(); renderLinks(); renderCustomList();
+  flash("Regla añadida: "+RULES[id].label);
+}
+function renderCustomList(){
+  const ids=RULE_ORDER.filter(id=>!SEED_IDS.has(id));
+  const box=document.getElementById("customList");
+  box.innerHTML = ids.length ? ids.map(id=>`<span class="chip mini" data-id="${id}">${RULES[id].label} <b>×</b></span>`).join("")
+    : '<span class="muted" style="font-size:.75rem">Ninguna. Las de fábrica cubren gen, etapa, tipo, color y SUPERA.</span>';
+  box.querySelectorAll(".chip").forEach(el=>el.onclick=()=>removeRule(el.dataset.id));
+}
+function removeRule(id){
+  saveCustom(loadCustom().filter(d=>rid(d.attr,d.op)!==id));
+  ruleDefs=ruleDefs.filter(d=>defId(d)!==id); buildRules(); renderLinks(); renderCustomList();
+}
+
+/* ---------- Cargar lista de Pokémon ---------- */
+async function loadList(){
+  const s=document.getElementById("search");
+  try{
+    const d=await (await fetch("https://pokeapi.co/api/v2/pokemon?limit=1025")).json();
+    ALL=d.results.map(x=>({name:x.name,id:+x.url.split("/").filter(Boolean).pop()}));
+    DEFAULT_POKES.forEach(n=>{const m=ALL.find(p=>p.name===n); if(m&&selected.length<6) selected.push(m);});
+    renderChips(); s.disabled=false; s.placeholder="Busca un Pokémon…";
+  }catch(e){ s.placeholder="Error cargando la lista de PokéAPI"; }
+}
+function renderChips(){
+  const c=document.getElementById("chips");
+  c.innerHTML = selected.length ? selected.map((m,i)=>`<span class="chip" data-i="${i}" title="Quitar">
+      <img src="${sprite(m.id)}" alt=""><span>${pretty(m.name)}</span><b>×</b></span>`).join("")
+    : '<span class="muted" style="font-size:.8rem">Aún no has añadido ninguno.</span>';
+  c.querySelectorAll(".chip").forEach(el=>el.onclick=()=>{selected.splice(+el.dataset.i,1);renderChips();});
+  document.getElementById("count").textContent=`${selected.length}/6`;
+  const s=document.getElementById("search"), full=selected.length>=6;
+  s.disabled=full; s.placeholder= full?"Límite de 6 — quita alguno para añadir otro":"Busca un Pokémon…";
+  if(full) closeDrop();
+}
+function filterList(q){ q=q.trim().toLowerCase(); if(!q) return [];
+  const chosen=new Set(selected.map(m=>m.name));
+  return ALL.filter(p=>p.name.includes(q)&&!chosen.has(p.name)).slice(0,30);
+}
+function openDrop(items){
+  const d=document.getElementById("dropdown");
+  if(!items.length){ closeDrop(); return; }
+  d.innerHTML=items.map(m=>`<div class="opt" data-name="${m.name}" data-id="${m.id}">
+      <img src="${sprite(m.id)}" alt=""><span>${pretty(m.name)}</span><span class="muted">#${m.id}</span></div>`).join("");
+  d.querySelectorAll(".opt").forEach(el=>el.onclick=()=>{
+    if(selected.length<6) selected.push({name:el.dataset.name,id:+el.dataset.id});
+    document.getElementById("search").value=""; closeDrop(); renderChips();
+  });
+  d.style.display="block";
+}
+function closeDrop(){ const d=document.getElementById("dropdown"); d.style.display="none"; d.innerHTML=""; }
+
+/* ---------- Datos por Pokémon ---------- */
+const memCache={};
+const cacheGet=k=>{try{const v=localStorage.getItem("ps_"+k);return v?JSON.parse(v):(memCache[k]||null);}catch(e){return memCache[k]||null;}};
+const cacheSet=(k,v)=>{memCache[k]=v;try{localStorage.setItem("ps_"+k,JSON.stringify(v));}catch(e){}};
+const GENMAP={i:1,ii:2,iii:3,iv:4,v:5,vi:6,vii:7,viii:8,ix:9};
+function stageOf(node,target,d){ if(node.species.name===target) return d;
+  for(const c of node.evolves_to){const r=stageOf(c,target,d+1);if(r!==-1)return r;} return -1; }
+async function fetchPoke(name){
+  const hit=cacheGet(name); if(hit) return hit;
+  const p=await (await fetch(`https://pokeapi.co/api/v2/pokemon/${name}`)).json();
+  const s=await (await fetch(p.species.url)).json();
+  const evo=await (await fetch(s.evolution_chain.url)).json();
+  const data={ name, display:pretty(name),
+    gen:GENMAP[s.generation.name.split("-")[1]]||0, color:s.color.name,
+    shape:s.shape?s.shape.name:"—", eggGroups:s.egg_groups.map(g=>g.name),
+    captureRate:s.capture_rate, stage:Math.max(0,stageOf(evo.chain,s.name,0)),
+    types:p.types.map(t=>t.type.name), bst:p.stats.reduce((a,x)=>a+x.base_stat,0),
+    height:p.height, weight:p.weight };
+  cacheSet(name,data); return data;
+}
+
+/* ---------- Permutar y resolver ---------- */
+function permute(a){ if(a.length<=1) return [a];
+  const o=[]; a.forEach((x,i)=>{for(const r of permute([...a.slice(0,i),...a.slice(i+1)]))o.push([x,...r]);}); return o; }
+async function solve(){
+  const out=document.getElementById("out"); out.className="";
+  if(selected.length!==6){ out.innerHTML='<span class="bad">Añade exactamente 6 Pokémon.</span>'; return; }
+  out.innerHTML='<span class="muted">Cargando datos…</span>';
+  const rules=[...document.querySelectorAll(".rule")].map(s=>RULES[s.value]);
+  let mons;
+  try{ mons=await Promise.all(selected.map(m=>fetchPoke(m.name))); }
+  catch(e){ out.innerHTML='<span class="bad">Error cargando datos de algún Pokémon.</span>'; return; }
+  const valid=permute(mons).filter(p=>rules.every((r,i)=>r.fn(p[i],p[i+1])));
+  if(!valid.length){ out.innerHTML='<span class="bad">Ninguna permutación cumple las 5 reglas.</span><div class="hint">¿Algún enlace es la versión inversa (←) o "="? ¿Falta alguna regla por crear?</div>'; return; }
+  const head=valid.length===1?'<div class="ok">✓ Solución única.</div>'
+    :`<div class="warn">⚠ ${valid.length} soluciones — las reglas no restringen del todo. Ajusta o añade un enlace.</div>`;
+  const render=sol=>{let h='<ul class="chain">';
+    sol.forEach((p,i)=>{ h+=`<li><span class="name">${p.display}</span><span class="meta">Gen ${p.gen} · etapa ${p.stage} · ${p.color} · ${p.types.join("/")} · BST ${p.bst}</span></li>`;
+      if(i<5) h+=`<div class="link">↓ ${rules[i].link}</div>`; }); return h+'</ul>'; };
+  out.innerHTML=head+valid.slice(0,5).map(render).join('<div class="hint">— otra solución —</div>');
+}
+
+/* ---------- Arranque ---------- */
+document.getElementById("search").addEventListener("input",e=>openDrop(filterList(e.target.value)));
+document.addEventListener("click",e=>{ if(!e.target.closest(".searchwrap")) closeDrop(); });
+initRules(); renderLinks(DEFAULT_LINKS); renderBuilder(); loadList();
+</script>
+</body>
+</html>
