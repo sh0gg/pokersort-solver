@@ -89,7 +89,7 @@
 
 <div class="card" style="margin-top:14px">
   <h3>Resultado</h3>
-  <div id="out" class="muted">Precargado con el Pokésort #28 como autotest.</div>
+  <div id="out" class="muted">Añade 6 Pokémon, ajusta las reglas y pulsa Resolver.</div>
 </div>
 
 <script>
@@ -172,7 +172,6 @@ function initRules(){
   buildRules();
 }
 
-const DEFAULT_POKES=["linoone","zubat","deino","jumpluff","accelgor","chingling"];
 const DEFAULT_LINKS=["gen>","stage=","color=","stage>","SUPERA"];
 
 /* ---------- Estado Pokémon ---------- */
@@ -225,8 +224,7 @@ async function loadList(){
   try{
     const d=await (await fetch("https://pokeapi.co/api/v2/pokemon?limit=1025")).json();
     ALL=d.results.map(x=>({name:x.name,id:+x.url.split("/").filter(Boolean).pop()}));
-    DEFAULT_POKES.forEach(n=>{const m=ALL.find(p=>p.name===n); if(m&&selected.length<6) selected.push(m);});
-    renderChips(); s.disabled=false; s.placeholder="Busca un Pokémon…";
+    s.disabled=false; s.placeholder="Busca un Pokémon…";
   }catch(e){ s.placeholder="Error cargando la lista de PokéAPI"; }
 }
 function renderChips(){
