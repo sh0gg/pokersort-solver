@@ -56,7 +56,7 @@
 <body>
 
 <h1>Pokésort Solver</h1>
-<div class="sub">Añade 6 Pokémon · define las reglas de cada enlace (o créate las tuyas) · SUPERA = tipo principal vs tipo principal</div>
+<div class="sub">Añade 6 Pokémon · define las reglas de cada enlace (o créate las tuyas) · SUPERA = tipo principal del izq. contra los tipos del der.</div>
 
 <div class="card">
   <h3>1 · Pokémon <span class="count" id="count">0/6</span></h3>
@@ -146,7 +146,8 @@ function makeRule(attr,op){
   const link = (A.kind==="set"&&op==="~") ? `${A.short} común` : `${A.short} ${meta.arrow}`;
   return {id:rid(attr,op), label:`${A.label} ${meta.lab}`, link, fn};
 }
-const SUPERA_RULE={id:"SUPERA",label:"SUPERA → (izq. supereficaz contra der.)",link:"supereficaz →",fn:(a,b)=>eff(a.types[0],b.types[0])>1};
+const effVs=(atk,def)=>def.reduce((m,t)=>m*eff(atk,t),1);
+const SUPERA_RULE={id:"SUPERA",label:"SUPERA → (izq. supereficaz contra der.)",link:"supereficaz →",fn:(a,b)=>effVs(a.types[0],b.types)>1};
 
 /* ---------- Reglas: semilla confirmada + personalizadas ---------- */
 const SEED=[{special:"SUPERA"},
